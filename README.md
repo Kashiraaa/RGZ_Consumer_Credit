@@ -307,3 +307,7 @@ Workflow находится в `.github/workflows/pipeline.yml` и запуск�
 - Ruleset ветки `main` и измерения времени CI.
 
 Подтверждения должны быть получены из фактического запуска на компьютере и в GitHub. Не вставляйте условные изображения вместо реальных результатов.
+
+## CI/CD verification
+
+The GitHub Actions pipeline validates code quality, runs tests with PostgreSQL 16, builds the Docker image and performs deployment smoke tests.
