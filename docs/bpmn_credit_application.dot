@@ -1,0 +1,67 @@
+digraph BPMN {
+  graph [rankdir=LR, splines=ortho, nodesep=0.42, ranksep=0.55, pad=0.25, bgcolor="white", fontname="Arial", label="BPMN — обработка кредитной заявки (to-be)", labelloc=t, fontsize=18];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#375A7F", fontname="Arial", fontsize=10, margin="0.13,0.08"];
+  edge [fontname="Arial", fontsize=9, color="#34495E", arrowsize=0.7];
+  subgraph cluster_client { label="Пул: Клиент (внешний участник)"; color="#91A9C6"; style="rounded";
+    c1 [label="Заполнить заявку", shape=ellipse]; c2 [label="Отправить заявку", shape=box]; c3 [label="Уточнить сведения", shape=box]; c4 [label="Отозвать заявку", shape=box];
+    c1 -> c2; c2 -> c3 [style=dashed, label="запрос уточнения"];
+  }
+  subgraph cluster_org { label="Пул: Кредитная организация"; color="#416788"; style="rounded";
+    subgraph cluster_sys { label="Дорожка: Система"; color="#D6E4F0"; style="rounded";
+      s0 [label="Получить заявку", shape=ellipse]; s1 [label="Зарегистрировать заявку"];
+      g1 [label="Данные
+полные?", shape=diamond, width=1.1, height=0.8, fillcolor="#FFF4CC"];
+      s2 [label="Запросить уточнение"];
+      s3 [label="Ожидать ответ
+клиента", fillcolor="#FFF4CC"];
+      timer [label="Таймер: 5 дней", shape=octagon, fillcolor="#FCE4D6"];
+      split [label="Параллельный
+шлюз", shape=diamond, width=1.1, height=0.8, fillcolor="#DDF2E1"];
+      join [label="Слияние
+параллельных ветвей", shape=diamond, width=1.1, height=0.8, fillcolor="#DDF2E1"];
+      g2 [label="Обе проверки
+пройдены?", shape=diamond, width=1.1, height=0.8, fillcolor="#FFF4CC"];
+      rejected [label="Зарегистрировать отказ", fillcolor="#FCE4D6"];
+      end_timeout [label="Закрыта по сроку", shape=doublecircle, fillcolor="#FCE4D6"];
+      end_rejected [label="Отказ", shape=doublecircle, fillcolor="#FCE4D6"];
+      cancel_start [label="Получен отзыв клиента", shape=ellipse];
+      end_cancel [label="Отменена", shape=doublecircle, fillcolor="#FCE4D6"];
+    }
+    subgraph cluster_exp { label="Дорожка: Кредитный эксперт"; color="#D6E4F0"; style="rounded"; expert [label="Проверить
+кредитоспособность", fillcolor="#EAF2F8"]; }
+    subgraph cluster_sec { label="Дорожка: Служба безопасности"; color="#D6E4F0"; style="rounded"; security [label="Проверить сведения
+и риски", fillcolor="#EAF2F8"]; }
+    subgraph cluster_bo { label="Дорожка: Бэк-офис"; color="#D6E4F0"; style="rounded";
+      back [label="Проверить итоговые
+условия кредита"];
+      g3 [label="Условия
+одобрения?", shape=diamond, width=1.1, height=0.8, fillcolor="#FFF4CC"];
+      issue [label="Зафиксировать выдачу"];
+      end_issue [label="Кредит выдан", shape=doublecircle, fillcolor="#DDF2E1"];
+    }
+  }
+  s0 -> s1 -> g1;
+  g1 -> s2 [label="Нет"];
+  s2 -> s3;
+  s3 -> timer [style=dashed, label="5 дней без ответа"];
+  timer -> end_timeout;
+  g1 -> split [label="Да"];
+  split -> expert;
+  split -> security;
+  expert -> join;
+  security -> join;
+  join -> g2;
+  g2 -> back [label="Да: обе положительные"];
+  g2 -> s2 [label="Доработка: эксперт запросил уточнение"];
+  g2 -> rejected [label="Отказ: хотя бы одна ветвь отказала"];
+  rejected -> end_rejected;
+  back -> g3;
+  g3 -> issue [label="Да: сумма и DTI в норме"];
+  g3 -> rejected [label="Нет"];
+  issue -> end_issue;
+  cancel_start -> end_cancel [label="сообщение"];
+  c2 -> s0 [style=dashed, color="#2673A6", label="message flow"];
+  s2 -> c3 [style=dashed, color="#2673A6", label="message flow"];
+  c3 -> s3 [style=dashed, color="#2673A6", label="message flow"];
+  c4 -> cancel_start [style=dashed, color="#2673A6", label="message flow"];
+}

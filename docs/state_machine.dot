@@ -1,0 +1,50 @@
+digraph StateMachine {
+  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=0.65, pad=0.25, bgcolor="white", fontname="Arial", label="UML State Machine — кредитная заявка", labelloc=t, fontsize=18];
+  node [shape=box, style="rounded,filled", fillcolor="#F7FAFC", color="#375A7F", fontname="Arial", fontsize=10, margin="0.14,0.09"];
+  edge [fontname="Arial", fontsize=8, color="#34495E", arrowsize=0.7];
+  start [shape=circle, label="", width=0.22, fillcolor="#222222", color="#222222"];
+  draft [label="Черновик
+(draft)"];
+  submitted [label="Отправлена
+(submitted)"];
+  review [label="Параллельная проверка
+(expert_review)
+expert_result / security_result"];
+  revision [label="На доработке
+(revision)"];
+  back [label="Проверка бэк-офисом
+(back_office_review)"];
+  approved [label="Одобрена
+(approved)"];
+  rejected [label="Отказ
+(rejected)", fillcolor="#FCE4D6"];
+  issued [label="Выдана
+(issued)", fillcolor="#DDF2E1"];
+  cancelled [label="Закрыта
+(cancelled)", fillcolor="#FCE4D6"];
+  end1 [shape=doublecircle, label="", width=0.22, fillcolor="#222222", color="#222222"];
+  start -> draft [label="create"];
+  draft -> submitted [label="submit [данные валидны]"];
+  draft -> cancelled [label="cancel"];
+  submitted -> review [label="start_review [система]"];
+  submitted -> cancelled [label="cancel"];
+  review -> review [label="expert_approve [score ≥ 600; СБ pending]"];
+  review -> review [label="security_pass [эксперт pending]"];
+  review -> back [label="последняя ветвь прошла"];
+  review -> review [label="request_revision [СБ pending]"];
+  review -> revision [label="request_revision [СБ passed]"];
+  review -> rejected [label="request_revision [СБ rejected]"];
+  review -> review [label="expert_reject [СБ pending]"];
+  review -> review [label="security_reject [эксперт pending]"];
+  review -> rejected [label="обе ветви завершены; есть отказ"];
+  revision -> submitted [label="resubmit"];
+  revision -> cancelled [label="cancel"];
+  revision -> cancelled [label="expire_revision [5 дней]", style=dashed];
+  back -> approved [label="approve [сумма ≤ запрошенной; DTI ≤ 0.50]"];
+  back -> rejected [label="reject"];
+  approved -> issued [label="issue"];
+  
+  issued -> end1;
+  rejected -> end1;
+  cancelled -> end1;
+}

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+ xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+ xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+ xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+ id="Definitions_ConsumerCredit" targetNamespace="https://example.edu/rgz/consumer-credit">
+ <bpmn:message id="Message_Submit" name="Кредитная заявка отправлена" />
+ <bpmn:message id="Message_RequestCorrection" name="Запрос уточнений" />
+ <bpmn:message id="Message_Correction" name="Уточнённые сведения" />
+ <bpmn:message id="Message_Withdraw" name="Отзыв заявки клиентом" />
+ <bpmn:collaboration id="Collaboration_Credit">
+  <bpmn:participant id="Participant_Client" name="Клиент" processRef="Process_Client" />
+  <bpmn:participant id="Participant_Organisation" name="Кредитная организация" processRef="Process_Credit" />
+  <bpmn:messageFlow id="MessageFlow_Submit" name="Отправка заявки" sourceRef="Client_Send" targetRef="Org_Start" messageRef="Message_Submit" />
+  <bpmn:messageFlow id="MessageFlow_Correction" name="Уточнённые данные" sourceRef="Client_Correction_Send" targetRef="Org_WaitCorrection" messageRef="Message_Correction" />
+  <bpmn:messageFlow id="MessageFlow_AskCorrection" name="Запрос уточнений" sourceRef="Org_AskCorrection" targetRef="Client_Correction_Receive" messageRef="Message_RequestCorrection" />
+  <bpmn:messageFlow id="MessageFlow_Withdraw" name="Отзыв заявки" sourceRef="Client_Withdraw_Send" targetRef="Org_Cancel_Start" messageRef="Message_Withdraw" />
+ </bpmn:collaboration>
+ <bpmn:process id="Process_Client" name="Взаимодействие клиента" isExecutable="false">
+  <bpmn:startEvent id="Client_Start" name="Потребность в кредите" />
+  <bpmn:userTask id="Client_Fill" name="Заполнить кредитную заявку" />
+  <bpmn:intermediateThrowEvent id="Client_Send" name="Отправить заявку"><bpmn:messageEventDefinition messageRef="Message_Submit" /></bpmn:intermediateThrowEvent>
+  <bpmn:startEvent id="Client_Correction_Receive" name="Получить запрос уточнений"><bpmn:messageEventDefinition messageRef="Message_RequestCorrection" /></bpmn:startEvent>
+  <bpmn:userTask id="Client_Correct" name="Уточнить сведения заявки" />
+  <bpmn:intermediateThrowEvent id="Client_Correction_Send" name="Передать уточнённые сведения"><bpmn:messageEventDefinition messageRef="Message_Correction" /></bpmn:intermediateThrowEvent>
+  <bpmn:startEvent id="Client_Withdraw_Start" name="Клиент решил отозвать заявку" />
+  <bpmn:userTask id="Client_Withdraw" name="Отозвать заявку" />
+  <bpmn:intermediateThrowEvent id="Client_Withdraw_Send" name="Передать отзыв заявки"><bpmn:messageEventDefinition messageRef="Message_Withdraw" /></bpmn:intermediateThrowEvent>
+  <bpmn:endEvent id="Client_End" name="Взаимодействие завершено" />
+  <bpmn:sequenceFlow id="CF1" sourceRef="Client_Start" targetRef="Client_Fill" />
+  <bpmn:sequenceFlow id="CF2" sourceRef="Client_Fill" targetRef="Client_Send" />
+  <bpmn:sequenceFlow id="CF2b" sourceRef="Client_Send" targetRef="Client_End" />
+  <bpmn:sequenceFlow id="CF3" sourceRef="Client_Correction_Receive" targetRef="Client_Correct" />
+  <bpmn:sequenceFlow id="CF4" sourceRef="Client_Correct" targetRef="Client_Correction_Send" />
+  <bpmn:sequenceFlow id="CF5" sourceRef="Client_Correction_Send" targetRef="Client_End" />
+  <bpmn:sequenceFlow id="CF6a" sourceRef="Client_Withdraw_Start" targetRef="Client_Withdraw" />
+  <bpmn:sequenceFlow id="CF6" sourceRef="Client_Withdraw" targetRef="Client_Withdraw_Send" />
+  <bpmn:sequenceFlow id="CF7" sourceRef="Client_Withdraw_Send" targetRef="Client_End" />
+ </bpmn:process>
+ <bpmn:process id="Process_Credit" name="Обработка кредитной заявки" isExecutable="false">
+  <bpmn:laneSet id="LaneSet_Credit">
+   <bpmn:lane id="Lane_System" name="Система">
+    <bpmn:flowNodeRef>Org_Start</bpmn:flowNodeRef><bpmn:flowNodeRef>Org_Register</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Gateway_Data</bpmn:flowNodeRef><bpmn:flowNodeRef>Org_AskCorrection</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Org_WaitCorrection</bpmn:flowNodeRef><bpmn:flowNodeRef>Boundary_Deadline</bpmn:flowNodeRef>
+<bpmn:flowNodeRef>Gateway_ParallelSplit</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Gateway_ParallelJoin</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Checks</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Org_Reject</bpmn:flowNodeRef><bpmn:flowNodeRef>Org_EndRejected</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Org_Cancel_Start</bpmn:flowNodeRef><bpmn:flowNodeRef>Org_EndCancelled</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Org_EndExpired</bpmn:flowNodeRef>
+   </bpmn:lane>
+   <bpmn:lane id="Lane_Expert" name="Кредитный эксперт">
+    <bpmn:flowNodeRef>Org_ExpertReview</bpmn:flowNodeRef>
+   </bpmn:lane>
+   <bpmn:lane id="Lane_Security" name="Служба безопасности">
+    <bpmn:flowNodeRef>Org_SecurityCheck</bpmn:flowNodeRef>
+   </bpmn:lane>
+   <bpmn:lane id="Lane_BackOffice" name="Бэк-офис">
+    <bpmn:flowNodeRef>Org_BackOffice</bpmn:flowNodeRef><bpmn:flowNodeRef>Gateway_Decision</bpmn:flowNodeRef>
+    <bpmn:flowNodeRef>Org_Issue</bpmn:flowNodeRef><bpmn:flowNodeRef>Org_EndIssued</bpmn:flowNodeRef>
+   </bpmn:lane>
+  </bpmn:laneSet>
+  <bpmn:startEvent id="Org_Start" name="Заявка получена"><bpmn:messageEventDefinition messageRef="Message_Submit" /></bpmn:startEvent>
+  <bpmn:serviceTask id="Org_Register" name="Зарегистрировать кредитную заявку" />
+  <bpmn:exclusiveGateway id="Gateway_Data" name="Данные полные?" gatewayDirection="Diverging" />
+  <bpmn:task id="Org_AskCorrection" name="Запросить уточнение сведений" />
+  <bpmn:receiveTask id="Org_WaitCorrection" name="Ожидать уточнения от клиента" messageRef="Message_Correction" />
+  <bpmn:boundaryEvent id="Boundary_Deadline" name="Срок 5 календарных дней истёк" attachedToRef="Org_WaitCorrection" cancelActivity="true"><bpmn:timerEventDefinition><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P5D</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent>
+  <bpmn:parallelGateway id="Gateway_ParallelSplit" name="Запустить параллельные проверки" gatewayDirection="Diverging" />
+  <bpmn:userTask id="Org_ExpertReview" name="Проверить кредитоспособность" />
+  <bpmn:userTask id="Org_SecurityCheck" name="Проверить сведения службой безопасности" />
+  <bpmn:parallelGateway id="Gateway_ParallelJoin" name="Обе проверки завершены" gatewayDirection="Converging" />
+  <bpmn:exclusiveGateway id="Gateway_Checks" name="Обе проверки положительные?" gatewayDirection="Diverging" />
+  <bpmn:userTask id="Org_BackOffice" name="Проверить итоговые условия кредита" />
+  <bpmn:exclusiveGateway id="Gateway_Decision" name="Условия одобрения выполнены?" gatewayDirection="Diverging" />
+  <bpmn:task id="Org_Issue" name="Зафиксировать выдачу кредита" />
+  <bpmn:task id="Org_Reject" name="Зарегистрировать отказ по заявке" />
+  <bpmn:endEvent id="Org_EndIssued" name="Кредит выдан" />
+  <bpmn:endEvent id="Org_EndRejected" name="Отказ по заявке" />
+  <bpmn:endEvent id="Org_EndExpired" name="Заявка закрыта по сроку" />
+  <bpmn:startEvent id="Org_Cancel_Start" name="Получен отзыв клиента"><bpmn:messageEventDefinition messageRef="Message_Withdraw" /></bpmn:startEvent>
+  <bpmn:endEvent id="Org_EndCancelled" name="Заявка отменена" />
+  <bpmn:sequenceFlow id="OF1" sourceRef="Org_Start" targetRef="Org_Register" />
+  <bpmn:sequenceFlow id="OF2" sourceRef="Org_Register" targetRef="Gateway_Data" />
+  <bpmn:sequenceFlow id="OF3" name="Нет" sourceRef="Gateway_Data" targetRef="Org_AskCorrection"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">required_data_missing</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF4" sourceRef="Org_AskCorrection" targetRef="Org_WaitCorrection" />
+  <bpmn:sequenceFlow id="OF5" sourceRef="Org_WaitCorrection" targetRef="Org_Register" />
+  <bpmn:sequenceFlow id="OF6" name="Да" sourceRef="Gateway_Data" targetRef="Gateway_ParallelSplit"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">required_data_complete</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF8" sourceRef="Gateway_ParallelSplit" targetRef="Org_ExpertReview" />
+  <bpmn:sequenceFlow id="OF9" sourceRef="Gateway_ParallelSplit" targetRef="Org_SecurityCheck" />
+  <bpmn:sequenceFlow id="OF10" sourceRef="Org_ExpertReview" targetRef="Gateway_ParallelJoin" />
+  <bpmn:sequenceFlow id="OF11" sourceRef="Org_SecurityCheck" targetRef="Gateway_ParallelJoin" />
+  <bpmn:sequenceFlow id="OF12" sourceRef="Gateway_ParallelJoin" targetRef="Gateway_Checks" />
+  <bpmn:sequenceFlow id="OF13" name="Да" sourceRef="Gateway_Checks" targetRef="Org_BackOffice"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">expert_approved and security_passed</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF14" name="Доработка" sourceRef="Gateway_Checks" targetRef="Org_AskCorrection"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">expert_revision_requested and security_passed</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF15" name="Отказ" sourceRef="Gateway_Checks" targetRef="Org_Reject"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">at_least_one_check_rejected</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF16" sourceRef="Org_BackOffice" targetRef="Gateway_Decision" />
+  <bpmn:sequenceFlow id="OF17" name="Да" sourceRef="Gateway_Decision" targetRef="Org_Issue"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">amount_and_debt_burden_within_limits</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF18" name="Нет" sourceRef="Gateway_Decision" targetRef="Org_Reject"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">approval_conditions_not_met</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="OF19" sourceRef="Org_Issue" targetRef="Org_EndIssued" />
+  <bpmn:sequenceFlow id="OF20" sourceRef="Org_Reject" targetRef="Org_EndRejected" />
+  <bpmn:sequenceFlow id="OF21" sourceRef="Boundary_Deadline" targetRef="Org_EndExpired" />
+  <bpmn:sequenceFlow id="OF22" sourceRef="Org_Cancel_Start" targetRef="Org_EndCancelled" />
+ </bpmn:process>
+</bpmn:definitions>

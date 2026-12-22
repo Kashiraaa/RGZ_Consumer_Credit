@@ -1,0 +1,40 @@
+@startuml
+hide empty description
+[*] --> draft : create
+state "Черновик" as draft
+state "Отправлена" as submitted
+state "Параллельная проверка" as expert_review
+state "На доработке" as revision
+state "Проверка бэк-офисом" as back_office_review
+state "Одобрена" as approved
+state "Отказ" as rejected
+state "Выдана" as issued
+state "Закрыта" as cancelled
+
+draft --> submitted : submit [данные валидны]
+draft --> cancelled : cancel [клиент отозвал]
+submitted --> expert_review : start_review [заявка принята]
+submitted --> cancelled : cancel [клиент отозвал]
+expert_review --> expert_review : expert_approve [credit_score >= 600; СБ pending]
+expert_review --> back_office_review : expert_approve [СБ passed]
+expert_review --> rejected : expert_approve [СБ rejected]
+expert_review --> expert_review : security_pass [эксперт pending]
+expert_review --> back_office_review : security_pass [эксперт approved]
+expert_review --> rejected : security_pass [эксперт rejected]
+expert_review --> expert_review : request_revision [СБ pending]
+expert_review --> revision : request_revision [СБ passed]
+expert_review --> rejected : request_revision [СБ rejected]
+expert_review --> expert_review : expert_reject [СБ pending]
+expert_review --> rejected : expert_reject [СБ уже завершена]
+expert_review --> expert_review : security_reject [эксперт pending]
+expert_review --> rejected : security_reject [эксперт уже завершил проверку]
+revision --> submitted : resubmit [исправленные сведения]
+revision --> cancelled : cancel [клиент отозвал]
+revision --> cancelled : expire_revision [5 календарных дней без ответа]
+back_office_review --> approved : approve [approved_amount <= requested_amount; DTI <= 0.50]
+back_office_review --> rejected : reject [отказ бэк-офиса]
+approved --> issued : issue [выдача зафиксирована]
+issued --> [*]
+rejected --> [*]
+cancelled --> [*]
+@enduml

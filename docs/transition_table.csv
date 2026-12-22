@@ -1,0 +1,16 @@
+current_state,action,role,condition,new_state
+draft,submit,client,valid application fields,submitted
+draft,cancel,client,withdrawal requested,cancelled
+submitted,start_review,system,submission accepted,expert_review
+submitted,cancel,client,withdrawal requested,cancelled
+expert_review,expert_approve,credit_expert,credit_score >= 600 and DTI <= 0.50,expert_review or back_office_review
+expert_review,expert_reject,credit_expert,comment is required; wait until security branch is complete,expert_review or rejected
+expert_review,request_revision,credit_expert,comment is required; wait for security result,expert_review or revision or rejected
+expert_review,security_pass,security,security check passed,expert_review or back_office_review
+expert_review,security_reject,security,comment is required; wait until expert branch is complete,expert_review or rejected
+revision,resubmit,client,corrected data submitted,submitted
+revision,cancel,client,withdrawal requested,cancelled
+revision,expire_revision,system,no correction received within 5 calendar days,cancelled
+back_office_review,approve,back_office,approved_amount <= requested_amount and DTI <= 0.50,approved
+back_office_review,reject,back_office,negative decision recorded,rejected
+approved,issue,back_office,issue confirmed,issued

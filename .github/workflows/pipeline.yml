@@ -1,0 +1,102 @@
+name: RGZ Consumer Credit CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run Ruff
+        run: ruff check app scripts tests
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: consumer_credit
+          POSTGRES_USER: credit_app
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U credit_app -d consumer_credit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://credit_app:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/consumer_credit
+      TEST_DATABASE_URL: postgresql+psycopg://credit_app:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/consumer_credit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Create database schema
+        run: python -m scripts.create_schema
+      - name: Run tests
+        run: pytest -v
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t rgz-consumer-credit:${{ github.sha }} .
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, build]
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_DB: consumer_credit
+      POSTGRES_USER: credit_app
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Compose environment
+        run: |
+          printf 'POSTGRES_DB=%s\nPOSTGRES_USER=%s\nPOSTGRES_PASSWORD=%s\n' \
+            "$POSTGRES_DB" "$POSTGRES_USER" "$POSTGRES_PASSWORD" > .env
+      - name: Start temporary environment
+        run: docker compose up -d --build
+      - name: Wait for health endpoint
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail http://localhost:8000/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Smoke test create and transition
+        run: |
+          response=$(curl --fail --silent --show-error \
+            -H 'Content-Type: application/json' -H 'X-Role: client' -H 'X-Actor: CI Smoke Test' \
+            -d '{"applicant_name":"CI Test User","applicant_email":"ci@example.com","requested_amount":"100000.00","term_months":24,"monthly_income":"100000.00","monthly_obligations":"5000.00","purpose":"Smoke test request","employment_type":"Employee"}' \
+            http://localhost:8000/api/v1/credit-applications)
+          app_id=$(python -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$response")
+          curl --fail --silent --show-error -X POST \
+            -H 'Content-Type: application/json' -H 'X-Role: client' -H 'X-Actor: CI Smoke Test' \
+            -d '{"comment":"Submitted by CI smoke test"}' \
+            "http://localhost:8000/api/v1/credit-applications/$app_id/actions/submit"
+      - name: Stop temporary environment
+        if: always()
+        run: docker compose down -v
